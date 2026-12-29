@@ -1,0 +1,2 @@
+# AULA F99 (wired) and other keyboards with USB ID 258a:010c: lets the logged-in user's programs read and configure them
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="258a", ATTRS{idProduct}=="010c", TAG+="uaccess"

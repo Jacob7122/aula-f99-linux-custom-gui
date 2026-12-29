@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=F99 Control
+GenericName=Keyboard settings
+Comment=Lighting, keys, macros and profiles for the AULA F99 keyboard
+Exec=@BIN@
+Icon=aula-f99
+Terminal=false
+Categories=Settings;HardwareSettings;
+Keywords=keyboard;rgb;macro;remap;aula;

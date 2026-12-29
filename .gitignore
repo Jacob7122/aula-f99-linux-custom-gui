@@ -1,0 +1,8 @@
+__pycache__/
+*.py[co]
+build/
+dist/
+*.AppImage
+tests/press_result*.json
+tests/hw_*.py
+tests/press_test.py
