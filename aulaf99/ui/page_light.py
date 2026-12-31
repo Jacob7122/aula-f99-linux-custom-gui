@@ -5,7 +5,7 @@ from PySide6.QtWidgets import QCheckBox, QComboBox, QHBoxLayout, QListWidget, QL
 
 from .. import core
 from .board import W, Board
-from .common import ColorPanel, Level, button, label, panel, quiet, row
+from .common import PRESETS, ColorPanel, Level, Swatch, button, label, panel, quiet, row
 
 
 def picture(session):
@@ -58,19 +58,28 @@ class LightPage(QWidget):
         m.addWidget(self.note)
 
         bar, b = panel("Light bar")
-        self.strip_mode, self.strip_color = QComboBox(), QComboBox()
+        self.strip_mode, self.strip_colors = QComboBox(), []
         self.strip_mode.addItems(core.STRIP_MODES.values())
-        self.strip_color.addItems(core.STRIP_COLORS)
         self.strip_mode.setAccessibleName("Light bar effect")
-        self.strip_color.setAccessibleName("Light bar colour")
+        colors = QHBoxLayout()
+        colors.setSpacing(0)
+        for i, name in enumerate(core.STRIP_COLORS):        # the keyboard has these seven for the bar
+            w = Swatch(name)
+            w.rgb = dict(PRESETS)[name]
+            w.clicked.connect(lambda _=0, i=i: self._strip_color(i))
+            self.strip_colors.append(w)
+            colors.addWidget(w)
+        colors.addStretch(1)
         self.strip_bright, self.strip_speed = Level("Brightness", 4), Level("Speed", 2)
         self.strip_mode.activated.connect(lambda i: session.set_cfg(strip_mode=i))
-        self.strip_color.activated.connect(lambda i: session.set_cfg(strip_color=i))
         self.strip_bright.changed.connect(lambda v: session.set_cfg(strip_brightness=v))
         self.strip_speed.changed.connect(lambda v: session.set_cfg(strip_speed=v))
-        for x in (label("Effect", "dim"), self.strip_mode, label("Colour", "dim"), self.strip_color, self.strip_bright,
+        for x in (label("Effect", "dim"), self.strip_mode, label("Colour", "dim"), colors, self.strip_bright,
                   self.strip_speed):
-            b.addWidget(x)
+            b.addLayout(x) if x is colors else b.addWidget(x)
+        self.strip_hint = label("Stuck on green? That is the battery display. Press Fn + right Shift to leave it.",
+                                "dim", wrap=True)
+        b.addWidget(self.strip_hint)
         b.addStretch(1)
         bar.setFixedWidth(212)
 
@@ -92,6 +101,11 @@ class LightPage(QWidget):
             for k, v in kw.items():
                 setattr(st, k, v)
             self.s.set_effect(e, st)
+
+    def _strip_color(self, i):
+        mode = self.s.cfg("strip_mode")     # off and colour cycle show no chosen colour, so go to steady
+        self.s.set_cfg(strip_color=i, strip_mode=mode if mode in (1, 3, 4) else 3,
+                       strip_brightness=self.s.cfg("strip_brightness") or 4)      # at 0 the colour would not show
 
     def refresh(self):
         s, e = self.s, self.s.effect
@@ -117,14 +131,16 @@ class LightPage(QWidget):
         self.note.setVisible(bool(self.note.text()))
         self.board.colors = picture(s)
         self.board.update()
-        for box, n in ((self.strip_mode, "strip_mode"), (self.strip_color, "strip_color")):
-            quiet(box, box.setCurrentIndex, s.cfg(n) if s.cfg(n) < box.count() else -1)
+        mode = s.cfg("strip_mode")
+        quiet(self.strip_mode, self.strip_mode.setCurrentIndex, mode if mode < self.strip_mode.count() else -1)
+        for i, w in enumerate(self.strip_colors):
+            w.chosen = mode in (1, 3, 4) and s.cfg("strip_color") == i
+            w.setAccessibleName(f"Light bar colour {core.STRIP_COLORS[i]}" + (", chosen" if w.chosen else ""))
+            w.update()
         self.strip_bright.set(s.cfg("strip_brightness"))
         self.strip_speed.set(s.cfg("strip_speed"))
-        mode = s.cfg("strip_mode")
         self.strip_bright.setEnabled(mode != 0)
         self.strip_speed.setEnabled(mode in (1, 2, 4))
-        self.strip_color.setEnabled(mode in (1, 3, 4))
 
 
 class ColorsPage(QWidget):
@@ -198,7 +214,7 @@ class ColorsPage(QWidget):
         self.panel.set(self.s.colors()[self._chosen()[0].slot])
 
     def _preview(self):
-        on = self.live.isChecked() and self.isVisible() and self.s.can_write and not self.window_.music_on()
+        on = self.live.isChecked() and self.isVisible() and self.s.can_write and not self.window_.streaming()
         self.timer.start() if on else self.timer.stop()
 
     def _send(self):
@@ -222,5 +238,5 @@ class ColorsPage(QWidget):
         self.state.setText("Another effect is active." if other else "")
         self.state.setVisible(other)
         self.use.setVisible(other)
-        self.live.setEnabled(not self.window_.music_on())
+        self.live.setEnabled(not self.window_.streaming())
         self._preview()

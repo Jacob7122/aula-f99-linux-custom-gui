@@ -1,7 +1,7 @@
 """Small widgets and dialogs used by several pages."""
 import os, re
 
-from PySide6.QtCore import QRectF, QSignalBlocker, QSize, Qt, Signal
+from PySide6.QtCore import QPoint, QRectF, QSignalBlocker, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import (QFileDialog, QFrame, QGridLayout, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
                                QMessageBox, QPushButton, QSlider, QSpinBox, QVBoxLayout, QWidget)
@@ -201,7 +201,7 @@ class HueField(QWidget):
 class Swatch(QPushButton):
     def __init__(self, tip=""):
         super().__init__()
-        self.rgb = None
+        self.rgb, self.chosen = None, False
         self.setFixedSize(26, 26)
         self.setToolTip(tip)
         self.setAccessibleName(tip or "Empty colour")
@@ -215,6 +215,10 @@ class Swatch(QPushButton):
         p.setPen(QPen(QColor(ACCENT), 2) if self.hasFocus() else QPen(QColor(LINE), 1))
         p.setBrush(QColor(*self.rgb) if self.rgb else Qt.BrushStyle.NoBrush)
         p.drawRoundedRect(r, 5, 5)
+        if self.chosen:                  # a dark dot with a light edge shows on every colour
+            p.setPen(QPen(QColor("#ffffff"), 1.5))
+            p.setBrush(QColor("#14161a"))
+            p.drawEllipse(r.center(), 4, 4)
         p.end()
 
 
@@ -335,3 +339,41 @@ class ColorPanel(QWidget):
             del s[i]
             self.session.save_settings()
             self.set(self.rgb)
+
+
+class ColorButton(Swatch):
+    """A colour that opens the picker when clicked."""
+    changed = Signal(tuple)
+
+    def __init__(self, session, name):
+        super().__init__(name)
+        self.setFixedSize(46, 26)
+        self.session = session
+        self.clicked.connect(lambda _: self.open())
+
+    def set(self, rgb):
+        self.rgb = tuple(rgb)
+        self.update()
+
+    def open(self):
+        self.pop = QFrame(self, Qt.WindowType.Popup)
+        self.pop.setProperty("role", "panel")
+        self.pop.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        v = QVBoxLayout(self.pop)
+        self.panel = ColorPanel(self.session)
+        self.panel.set(self.rgb)
+        self.panel.changed.connect(self._changed)
+        v.addWidget(self.panel)
+        self.pop.adjustSize()
+        at = self.mapToGlobal(QPoint(0, self.height() + 4))
+        room = self.screen().availableGeometry()
+        at.setX(max(room.left(), min(at.x(), room.right() - self.pop.width())))
+        if at.y() + self.pop.height() > room.bottom():
+            at.setY(self.mapToGlobal(QPoint(0, 0)).y() - self.pop.height() - 4)
+        self.pop.move(at)
+        self.pop.show()
+        self.panel.hex.setFocus()
+
+    def _changed(self, rgb):
+        self.set(rgb)
+        self.changed.emit(rgb)

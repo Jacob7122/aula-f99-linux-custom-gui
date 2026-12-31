@@ -10,6 +10,7 @@ An unofficial native Linux app for the AULA F99 keyboard, connected by its USB c
 - **Custom colours:** a colour for each key, with an optional preview on the keyboard while you edit.
 - **Keys:** change or disable keys in the Base, Fn, Fn2 and Tap layers. A key can send another key, a combination, a media key, a mouse action, a command or a macro.
 - **Macros:** record or build them event by event, edit the delays, sort them into folders.
+- **Live effects:** aurora, fire, plasma, rain, starfield, lava lamp, comet and gradient sweep, drawn on the computer with adjustable colours and speed. They run while the app is open, also in the tray. Nothing is stored in the keyboard.
 - **Music mode:** 10 effects that follow the sound the computer plays. Nothing is stored in the keyboard.
 - **Profiles:** save, import and export complete setups, and switch between them from the tray.
 - **Settings:** sleep time, debounce, system mode, Windows key lock, start at login.
@@ -100,6 +101,7 @@ Run these from the project folder. They use a pretend keyboard and need no real 
 
 ```sh
 python3 tests/test_core.py
+python3 tests/test_live.py
 python3 tests/test_music.py
 python3 tests/test_ui.py
 ```

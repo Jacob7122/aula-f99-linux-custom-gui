@@ -90,6 +90,7 @@ class MusicPage(QWidget):
     def start(self):
         if self.on or not self.module or self.s.status != "ready":
             return
+        self.window_.live.stop()     # the keyboard shows one of them at a time
         self.problem = ""
         try:
             self.engine = self.module.MusicEngine(self._frame, self.failed.emit)

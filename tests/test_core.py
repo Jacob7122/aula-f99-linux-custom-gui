@@ -165,7 +165,7 @@ def test_half_written_profile():
     win, s, kb = start("e")
     shown = []
     win.tray = type("Tray", (), {"showMessage": lambda _, *a: shown.append(a[1]), "setIcon": lambda *a: 0})()
-    win.tray_music = win.music.switch
+    win.tray_live, win.tray_music = win.live.switch, win.music.switch
     s.set_effect(4)
     s.set_binding(0, A_KEY, DISABLED)
     s.set_binding(1, A_KEY, DISABLED)

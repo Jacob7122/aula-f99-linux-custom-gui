@@ -13,6 +13,7 @@ from . import common, theme
 from .common import button, label
 from .fake import FakeBackend, FakeKeyboard
 from .page_keys import KeysPage
+from .page_live import LivePage
 from .page_light import ColorsPage, LightPage
 from .page_macros import MacrosPage
 from .page_more import ProfilesPage, SettingsPage
@@ -51,12 +52,13 @@ class Window(QMainWindow):
         self.nav.setAccessibleName("Pages")
         self.stack = QStackedWidget()
         self.pages = {}
-        for cls in (LightPage, ColorsPage, KeysPage, MacrosPage, MusicPage, ProfilesPage, SettingsPage):
+        for cls in (LightPage, ColorsPage, KeysPage, MacrosPage, LivePage, MusicPage, ProfilesPage,
+                    SettingsPage):
             p = cls(session, self)
             self.pages[cls.title] = p
             self.nav.addItem(cls.title)
             self.stack.addWidget(p)
-        self.music = self.pages["Music"]
+        self.live, self.music = self.pages["Live"], self.pages["Music"]
         self.nav.currentRowChanged.connect(self._go)
         self.state = label("", "dim", wrap=True)
         side = QFrame()
@@ -131,7 +133,7 @@ class Window(QMainWindow):
     def refresh(self):
         s, p = self.s, self.page
         p.setEnabled(not s.busy and (getattr(p, "offline", False) or
-                                     (s.live is not None and s.status != "readonly")) or p is self.music)
+                                     (s.live is not None and s.status != "readonly")) or p in (self.live, self.music))
         p.refresh()
         changes = s.changes()
         self.revert.setEnabled(bool(changes) and not s.busy)
@@ -152,7 +154,8 @@ class Window(QMainWindow):
             self._idle()
         if self.tray:
             self.tray.setIcon(theme.icon(s.status == "ready"))
-            self.tray_music.setEnabled(self.music.switch.isEnabled())
+            for a, page in ((self.tray_live, self.live), (self.tray_music, self.music)):
+                a.setEnabled(page.on or s.status == "ready")
 
     def _idle(self):
         names = {"config": "settings", "palette": "colours", "perkey": "custom colours", "macros": "macros",
@@ -183,9 +186,14 @@ class Window(QMainWindow):
         except OSError as e:
             self.s.message.emit(f"Could not save the file: {e.strerror}", True)
 
-    # ---- music
-    def music_on(self):
-        return self.music.on
+    # ---- live effects and music
+    def streaming(self):
+        return self.live.on or self.music.on
+
+    def live_changed(self):
+        self.refresh()
+        if self.tray:
+            common.quiet(self.tray_live, self.tray_live.setChecked, self.live.on)
 
     def music_changed(self):
         self.refresh()
@@ -198,6 +206,9 @@ class Window(QMainWindow):
         self.tray.setToolTip("F99 Control")
         m = self.tray_menu = QMenu()
         m.addAction("Show", self.show_up)
+        self.tray_live = m.addAction("Live effect")
+        self.tray_live.setCheckable(True)
+        self.tray_live.toggled.connect(lambda on: self.live.start() if on else self.live.stop())
         self.tray_music = m.addAction("Music mode")
         self.tray_music.setCheckable(True)
         self.tray_music.toggled.connect(lambda on: self.music.start() if on else self.music.stop())
@@ -256,6 +267,7 @@ class Window(QMainWindow):
         QApplication.quit()
 
     def shut_down(self):
+        self.live.stop()
         self.music.stop()
         self.s.worker.stop()
 

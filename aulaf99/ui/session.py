@@ -12,7 +12,8 @@ LAYERS = [f"layer{n}" for n in range(4)]
 LIMITS = {"debounce": 4, "perkey_on": 1, "effect": 21, "winlock": 1, "tap_time": 255, "sleep": 40, "os_mode": 3,
           "strip_mode": 4, "strip_color": 6, "strip_brightness": 4, "strip_speed": 2, "perkey_brightness": 4}
 DEFAULTS = {"swatches": [], "close_to_tray": True, "tray_hint": True,
-            "music": {"effect": 0, "colorful": True, "color": [0, 170, 255], "gain": 1.0, "smooth": 4}}
+            "music": {"effect": 0, "colorful": True, "color": [0, 170, 255], "gain": 1.0, "smooth": 4},
+            "live": "aurora", "live_options": {}}
 
 
 # ---------------------------------------------------------------- checks on files
@@ -118,7 +119,7 @@ class Session(QObject):
         self.identity, self.model, self.backup_error = None, None, None
         self.live, self.staged = None, default_blocks()
         self.busy, self.hush = "", False    # hush: do not cover the last message
-        self.settings = {**DEFAULTS, "music": dict(DEFAULTS["music"])}
+        self.settings = {**DEFAULTS, "music": dict(DEFAULTS["music"]), "live_options": {}}
         self._load_settings()
         self.macros, self.folders = [], []
         try:
@@ -151,6 +152,10 @@ class Session(QObject):
         for k in ("close_to_tray", "tray_hint"):
             if isinstance(d.get(k), bool):
                 self.settings[k] = d[k]
+        if isinstance(d.get("live"), str):          # the Live page checks these against its effects
+            self.settings["live"] = d["live"]
+        if isinstance(d.get("live_options"), dict):
+            self.settings["live_options"] = {k: v for k, v in d["live_options"].items() if isinstance(v, dict)}
         m, out = d.get("music"), self.settings["music"]
         if isinstance(m, dict):
             for k, ok in (("effect", lambda v: type(v) is int and 0 <= v < 10), ("colorful", lambda v: type(v) is bool),

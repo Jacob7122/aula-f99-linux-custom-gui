@@ -141,6 +141,32 @@ def test_lighting():
     close(win)
 
 
+def test_light_bar():
+    win, kb = make()
+    p, cfg = win.pages["Lighting"], lambda n: kb.blocks["config"][core.CFG[n]]
+    assert cfg("strip_mode") == 2 and not any(w.chosen for w in p.strip_colors)
+    fits(win, p.strip_bright); fits(win, p.strip_speed); fits(win, p.strip_hint)
+    for w, after in zip(p.strip_colors, p.strip_colors[1:]):
+        assert w.width() == 26 and w.geometry().right() < after.geometry().left()
+    assert p.strip_colors[-1].geometry().right() < p.strip_colors[-1].parentWidget().width() - 10
+    click(p.strip_colors[4])                # magenta, while the bar cycles: becomes steady
+    assert [w.chosen for w in p.strip_colors].index(True) == 4
+    shot(win, "1-light-bar")
+    save(win)
+    assert (cfg("strip_mode"), cfg("strip_color")) == (3, 4)
+    p.strip_mode.activated.emit(4)
+    click(p.strip_colors[2])                # breathing stays breathing
+    save(win)
+    assert (cfg("strip_mode"), cfg("strip_color")) == (4, 2)
+    p.strip_mode.activated.emit(0)
+    win.s.set_cfg(strip_brightness=0)
+    click(p.strip_colors[0])
+    assert win.s.cfg("strip_brightness") == 4
+    assert (win.s.cfg("strip_mode"), win.s.cfg("strip_color")) == (3, 0)
+    win.s.revert()
+    close(win)
+
+
 def test_colors():
     win, kb = make()
     win.go("Custom colours")
@@ -382,6 +408,68 @@ def test_music():
     p.module = None
     p.refresh()
     assert not p.switch.isEnabled()
+    close(win)
+
+
+def test_live():
+    win, kb = make()
+    win.go("Live")
+    p = win.live
+    assert p.list.count() == 8
+    idle(200)
+    assert p.board.colors and not kb.frames, "a preview must stay on the screen"
+    for i in range(8):                      # every effect with every choice fits
+        p.list.setCurrentRow(i)
+        for o, _ in list(p.rows):
+            for value, _ in o.choices:
+                p._set(o.id, value)
+                for q, w in p.rows:
+                    if not w.isHidden():
+                        fits(win, w) if w.children() else None
+        shot(win, f"5-live-{p.key}")
+    choose(p.list, "Starfield")
+    click(p.switch)
+    until(lambda: len(kb.frames) > 5 and any(map(any, kb.frames[-1][1])), "frames")
+    assert p.on and win.streaming() and "On the keyboard" in p.note.text()
+    p._set("motion", "fly")
+    assert p.player.engine.values["motion"] == "fly"
+    old = p.player
+    choose(p.list, "Fire")
+    assert p.on and not old.running and p.player.engine.id == "fire"
+    # Apply while playing: no picture is sent between the writes
+    kb.delay = .05
+    win.s.set_effect(2)
+    click(win.apply)
+    until(lambda: not win.s.busy)
+    kb.delay, a = 0, time.monotonic()
+    until(lambda: kb.frames[-1][0] > a, "it goes on")
+    assert kb.threads == {"keyboard-io"}
+    # one at a time
+    class Quiet:
+        def read(self): return b""
+        def close(self): pass
+    music.Capture = Quiet
+    win.music.start()
+    assert win.music.on and not p.on
+    p.start()
+    assert p.on and not win.music.on
+    # an effect that breaks says so and stops
+    p.player.engine.render = lambda t: 1 / 0
+    until(lambda: not p.on and p.problem, "error")
+    assert "division" in p.note.text() and p.switch.text() == "Start"
+    p.start()
+    p._set("height", 9)
+    folder = win.s.data
+    close(win)
+    n = len(kb.frames)
+    idle(150)
+    assert len(kb.frames) == n
+    d = json.loads((folder / "settings.json").read_text())
+    assert d["live"] == "fire" and d["live_options"]["fire"]["height"] == 9
+    d["live_options"] = {"fire": {"height": 999, "speed": "x"}, "rain": 3}
+    (folder / "settings.json").write_text(json.dumps(d))
+    win, _ = make(folder=folder)
+    assert win.live.key == "fire" and win.live.values()["height"] == 6
     close(win)
 
 
@@ -719,7 +807,7 @@ def test_window():
     win.s.save_profile("A & B")
     win.has_tray = True
     win._make_tray()
-    assert [a.text() for a in win.tray_menu.actions() if a.text()] == ["Show", "Music mode", "Profiles", "Quit"]
+    assert [a.text() for a in win.tray_menu.actions() if a.text()] == ["Show", "Live effect", "Music mode", "Profiles", "Quit"]
     win.tray_profiles.actions()[0].trigger()
     until(lambda: not win.s.busy)
     win.close()
