@@ -17,7 +17,7 @@ An unofficial native Linux app for the AULA F99 keyboard, connected by its USB c
 
 Your edits are saved to the keyboard only when you press **Apply**. Putting a profile on the keyboard, restoring the original settings and restoring factory defaults write straight away.
 
-More screenshots: [Keys](docs/keys.png), [Macros](docs/macros.png), [Music](docs/music.png).
+More screenshots: [Keys](docs/keys.png), [Macros](docs/macros.png), [Live effects](docs/live.png), [Music](docs/music.png).
 
 ## What has been tested
 
@@ -29,13 +29,14 @@ Confirmed:
 - Remapped keys in the Base layer, including F1 and media keys
 - Macro playback, including repeat by count and repeat while held
 - Streaming music mode to the keyboard
+- Changing the light bar colour, seen on the keyboard
 
 Not confirmed:
 
 - Mouse actions
 - How the Tap layer behaves
 - What stops a macro set to "Repeat until another key is pressed"
-- How the lighting looks on the keyboard compared with the preview
+- How the key lighting and the live effects look on the keyboard compared with the preview
 - Recording macros with real key presses
 
 ## Limits
@@ -43,6 +44,7 @@ Not confirmed:
 - USB cable only. The 2.4 GHz receiver and Bluetooth are not supported.
 - AULA F99 only. The app refuses to write to the F99 Pro and other models.
 - No firmware update, battery level or polling rate.
+- The light bar has seven colours. If it stays green, it is showing the battery level: press Fn + right Shift to leave that display.
 - All macros together must fit in 512 bytes.
 - Music mode needs `parec` and `pactl` (the PulseAudio tools, which also work with PipeWire) on the system.
 - The AppImage is for x86_64 with glibc 2.34 or newer.
@@ -51,12 +53,12 @@ This app writes to the keyboard's memory using a protocol that AULA has not publ
 
 ## Install: AppImage
 
-1. Download `F99_Control-1.0.0-x86_64.AppImage` from the [Releases page](https://github.com/Jacob7122/aula-f99-linux-custom-gui/releases).
+1. Download `F99_Control-1.1.0-x86_64.AppImage` from the [Releases page](https://github.com/Jacob7122/aula-f99-linux-custom-gui/releases).
 2. Make it executable and run it:
 
    ```sh
-   chmod +x F99_Control-1.0.0-x86_64.AppImage
-   ./F99_Control-1.0.0-x86_64.AppImage
+   chmod +x F99_Control-1.1.0-x86_64.AppImage
+   ./F99_Control-1.1.0-x86_64.AppImage
    ```
 
 3. Give yourself permission to configure the keyboard, as described below.
